@@ -1,0 +1,572 @@
+{
+  "name": "You Asked, We Shipped: 3. Close the loop",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "id": "d55914a6-7cb4-5d7a-a115-e6fd6cbd49c2",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "afefcdaa-a06a-52b0-b998-0bc1d9f1ca78",
+      "name": "Check now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Is it fixed?",
+        "formDescription": "You told us about a problem and we've changed it. How is it now?",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "How would you rate it now?",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "5"
+                  },
+                  {
+                    "option": "4"
+                  },
+                  {
+                    "option": "3"
+                  },
+                  {
+                    "option": "2"
+                  },
+                  {
+                    "option": "1"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Anything still not right?",
+              "fieldType": "textarea"
+            },
+            {
+              "fieldType": "hiddenField",
+              "fieldName": "feedback_id"
+            }
+          ]
+        },
+        "options": {
+          "path": "product-retest",
+          "buttonLabel": "Send",
+          "appendAttribution": false,
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thank you. Your new rating is saved."
+            }
+          }
+        }
+      },
+      "id": "6020bf39-9413-53f1-9ef1-90afb6d78893",
+      "name": "Try it again form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        700
+      ],
+      "webhookId": "1855f638-961e-5409-b274-29cd495b5b37"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c28b1dcb-82f8-5b07-be97-8abe2bd3d6c9",
+              "name": "productName",
+              "value": "Your Product",
+              "type": "string"
+            },
+            {
+              "id": "ce98ddbc-1f8d-529d-99d1-213e5a6e4361",
+              "name": "senderName",
+              "value": "The team",
+              "type": "string"
+            },
+            {
+              "id": "8d38f397-2c9d-535a-8454-a7bc4e1cfb6d",
+              "name": "sheetUrl",
+              "value": "PASTE_YOUR_GOOGLE_SHEET_LINK_HERE",
+              "type": "string"
+            },
+            {
+              "id": "b539e881-922a-52bb-899a-9f14aa98cbde",
+              "name": "retestFormUrl",
+              "value": "PASTE_THE_TRY_IT_AGAIN_FORM_LINK_HERE",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6be281dd-261f-516b-a1a7-5854ab914fd2",
+      "name": "Config (edit me)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d594f1c0-d73b-57b0-bf76-388d784aa2fc",
+              "leftValue": "={{ $('Try it again form').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "27725ad4-3a78-5e65-9ad3-c8f9759c4744",
+      "name": "Hourly check?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config (edit me)').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Backlog"
+        },
+        "options": {}
+      },
+      "id": "35188ecb-93ee-519f-a7db-96356cf9c38a",
+      "name": "Get backlog",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        660,
+        300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config (edit me)').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Feedback"
+        },
+        "options": {}
+      },
+      "id": "ed80d104-395b-565d-9ea8-9822764a44e3",
+      "name": "Get feedback",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        880,
+        300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds people to tell. Someone is emailed only if ALL of these are true:\n//  - their problem is marked Shipped, with a date and a what_shipped note\n//  - they reported it on or before the day it shipped\n//  - they said yes to being emailed, and have not been told already\nconst cfg = $('Config (edit me)').first().json;\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst key = s => String(s ?? '').trim().toLowerCase();\nconst toDate = v => {\n  if (typeof v === 'number' && v > 30000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);\n  const m = String(v ?? '').trim().match(/^\\d{4}-\\d{2}-\\d{2}/);\n  return m ? m[0] : '';\n};\nconst today = $now.toISODate();\n\nconst shipped = new Map($('Get backlog').all().map(i => i.json)\n  .map(b => ({ ...b, on: toDate(b.shipped_on), what: String(b.what_shipped ?? '').trim() }))\n  .filter(b => key(b.status) === 'shipped' && b.on && b.on <= today && b.what)\n  .map(b => [key(b.theme), b]));\n\nconst people = new Map();\nfor (const r of $('Get feedback').all().map(i => i.json)) {\n  const b = shipped.get(key(r.theme));\n  const email = key(r.email);\n  if (!b || !r.feedback_id || r.followup_sent_at || key(r.email_ok) !== 'yes') continue;\n  if (!email.includes('@') || email.endsWith('@example.com')) continue;   // sample rows are never emailed\n  if (String(r.submitted_at).slice(0, 10) > b.on) continue;\n  const k = email + '|' + key(r.theme);\n  // One email per person per problem, even if they reported it twice\n  if (!people.has(k)) people.set(k, { email, b, rows: [] });\n  people.get(k).rows.push(r);\n}\nif (!people.size) return [];\n\nif (!/^https?:\\/\\//.test(cfg.retestFormUrl)) {\n  throw new Error('Add your \"Try it again\" form link to retestFormUrl in the Config node. No emails were sent.');\n}\n\nreturn [...people.values()].map(({ email, b, rows }) => {\n  const r = rows[rows.length - 1];\n  const link = cfg.retestFormUrl + (cfg.retestFormUrl.includes('?') ? '&' : '?') + 'feedback_id=' + encodeURIComponent(r.feedback_id);\n  return { json: {\n    to: email,\n    subject: `You asked, we shipped it (${cfg.productName})`,\n    feedback_ids: rows.map(x => x.feedback_id),\n    html: `<div style=\"font-family:Arial,sans-serif;max-width:560px;color:#222;line-height:1.5\">\n      <p>Hi${r.name ? ' ' + esc(r.name) : ''},</p>\n      <p>You told us this about ${esc(cfg.productName)}:</p>\n      <blockquote style=\"border-left:3px solid #ccc;margin:0;padding:4px 12px;color:#555\">${esc(String(r.problem).slice(0, 400))}</blockquote>\n      <p><b>What changed:</b> ${esc(b.what)}</p>\n      <p>Could you try it again and tell us if it's really fixed? It takes about 20 seconds.</p>\n      <p><a href=\"${esc(link)}\" style=\"background:#222;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none\">Rate it again</a></p>\n      <p>Thank you for helping us make it better.<br>${esc(cfg.senderName)}</p>\n      <p style=\"color:#777;font-size:12px\">You're getting this because you asked to hear when it was fixed.</p>\n    </div>`,\n  } };\n});\n"
+      },
+      "id": "99a7fc8a-46eb-5c13-a254-52166bd9aaf4",
+      "name": "Who should hear about it?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "212f467e-ee0b-5aa6-b063-f93c93857aa2",
+      "name": "Tell them it shipped",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        300
+      ],
+      "webhookId": "d2a6c626-ea16-5d9e-bbd9-7ca15676953c",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Marks only the emails that were really sent. Failed ones are tried again next hour.\nconst planned = $('Who should hear about it?').all();\nconst rows = [];\n$input.all().forEach((item, i) => {\n  if (item.json.error) return;\n  for (const id of planned[i].json.feedback_ids) {\n    rows.push({ json: { feedback_id: id, followup_sent_at: $now.startOf('second').toISO({ suppressMilliseconds: true }) } });\n  }\n});\nreturn rows;\n"
+      },
+      "id": "7c9c4d6e-2e22-54be-a3e5-aa12fb4a5541",
+      "name": "Keep the ones sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config (edit me)').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Feedback"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "feedback_id"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "5ca7591d-844d-5700-b3c6-e1576a24327a",
+      "name": "Mark as told",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config (edit me)').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Feedback"
+        },
+        "options": {}
+      },
+      "id": "ee67763c-53fe-5323-895e-ac67d6d7966b",
+      "name": "Find their feedback",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        660,
+        700
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Makes sure the link belongs to real feedback before saving the new rating.\nconst f = $('Try it again form').first().json;\nconst id = String(f.feedback_id ?? '').trim();\nconst found = $input.all().some(i => i.json.feedback_id === id);\nif (!id || !found) throw new Error('This rating has no matching feedback_id, so it was not saved.');\n\nreturn [{ json: {\n  feedback_id: id,\n  retest_rating: Number(f['How would you rate it now?']),\n  retest_comment: String(f['Anything still not right?'] ?? '').trim().slice(0, 2000),\n  retested_at: $now.startOf('second').toISO({ suppressMilliseconds: true }),\n} }];\n"
+      },
+      "id": "18fabe69-aa95-596d-9f9c-8a5720a57de9",
+      "name": "Check the link",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config (edit me)').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Feedback"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "feedback_id"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "995454f2-0a49-5af8-8cd4-bcf7558d5d52",
+      "name": "Save new rating",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1100,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Close the loop\nOnce an hour, this looks for problems you marked **Shipped** and emails the people who reported them, once each.\n\n**Fill in all four Config fields.** `retestFormUrl` is the *Production URL* of the form below.",
+        "height": 220,
+        "width": 660,
+        "color": 7
+      },
+      "id": "f87a407e-00e5-5cb1-9ec4-f65373bf436d",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Who gets an email\nOnly people who said yes, reported the problem on or before `shipped_on`, and haven't been told yet. The Backlog row also needs `what_shipped`, because that text goes in the email.",
+        "height": 220,
+        "width": 1280,
+        "color": 5
+      },
+      "id": "a2b5dda9-ef52-5f9e-9d21-090acc5105aa",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 6. Measure\nThey rate it again, and the new score is saved beside the old one. The Metrics tab compares the two.",
+        "height": 170,
+        "width": 620,
+        "color": 4
+      },
+      "id": "d00c266e-a58f-5220-977a-9b8abe125e73",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        900
+      ]
+    }
+  ],
+  "connections": {
+    "Config (edit me)": {
+      "main": [
+        [
+          {
+            "node": "Hourly check?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Config (edit me)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check now": {
+      "main": [
+        [
+          {
+            "node": "Config (edit me)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Try it again form": {
+      "main": [
+        [
+          {
+            "node": "Config (edit me)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get backlog": {
+      "main": [
+        [
+          {
+            "node": "Get feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get feedback": {
+      "main": [
+        [
+          {
+            "node": "Who should hear about it?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Who should hear about it?": {
+      "main": [
+        [
+          {
+            "node": "Tell them it shipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell them it shipped": {
+      "main": [
+        [
+          {
+            "node": "Keep the ones sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep the ones sent": {
+      "main": [
+        [
+          {
+            "node": "Mark as told",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find their feedback": {
+      "main": [
+        [
+          {
+            "node": "Check the link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the link": {
+      "main": [
+        [
+          {
+            "node": "Save new rating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hourly check?": {
+      "main": [
+        [
+          {
+            "node": "Get backlog",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find their feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "tags": []
+}

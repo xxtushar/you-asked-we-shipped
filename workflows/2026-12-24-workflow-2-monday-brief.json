@@ -1,0 +1,263 @@
+{
+  "name": "You Asked, We Shipped: 2. Monday brief",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "76ddf1e1-74b2-51c9-88f2-e31a674c48f5",
+      "name": "Every Monday 9 am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0c3ed7ae-579d-51cf-8bc7-34b1060fff23",
+      "name": "Send me one now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2079fa75-202f-5556-8791-b4ab8c79a79b",
+              "name": "productName",
+              "value": "Your Product",
+              "type": "string"
+            },
+            {
+              "id": "22af8941-162c-5702-9b41-51b837b8368e",
+              "name": "yourEmail",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "a021af82-f7a5-5440-874a-3a2080bf27f3",
+              "name": "sheetUrl",
+              "value": "PASTE_YOUR_GOOGLE_SHEET_LINK_HERE",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5ea814e6-381f-5f4c-b158-4bbd5a452e73",
+      "name": "Config (edit me)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config (edit me)').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Feedback"
+        },
+        "options": {}
+      },
+      "id": "682ad846-b9b1-5e2a-84e5-3c0c6c32c68f",
+      "name": "Get feedback",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        440,
+        300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Config (edit me)').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Backlog"
+        },
+        "options": {}
+      },
+      "id": "b64abdf3-ef3f-575f-a08a-3e1043461841",
+      "name": "Get backlog",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        660,
+        300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the Monday brief. Every number is counted here in code, not by AI.\nconst cfg = $('Config (edit me)').first().json;\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst key = s => String(s ?? '').trim().toLowerCase();\nconst plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;\nconst avg = a => a.reduce((x, y) => x + y, 0) / a.length;\n// Google Sheets can return a date as text or as a day number.\nconst toDate = v => {\n  if (typeof v === 'number' && v > 30000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);\n  const m = String(v ?? '').trim().match(/^\\d{4}-\\d{2}-\\d{2}/);\n  return m ? m[0] : '';\n};\n\nconst feedback = $('Get feedback').all().map(i => i.json).filter(r => r.feedback_id);\nconst backlog = $('Get backlog').all().map(i => i.json).filter(r => r.theme);\nconst statusOf = new Map(backlog.map(b => [key(b.theme), b]));\n\nconst weekAgo = Date.now() - 7 * 864e5;\nconst isNew = r => Date.parse(r.submitted_at) >= weekAgo;\nconst thisWeek = feedback.filter(isNew);\n\n// Group feedback by problem\nconst groups = new Map();\nfor (const r of feedback) {\n  const t = key(r.theme);\n  if (!t || t === 'no problem reported' || t === 'needs review') continue;\n  if (!groups.has(t)) groups.set(t, { theme: String(r.theme).trim(), rows: [] });\n  groups.get(t).rows.push(r);\n}\n\nconst problems = [...groups.entries()].map(([t, g]) => {\n  const users = new Set(g.rows.map(r => key(r.email) || r.feedback_id)).size;\n  const sev = g.rows.map(r => Number(r.severity)).filter(n => n >= 1);\n  const severity = sev.length ? avg(sev) : 1;\n  return { ...g, users, severity, score: users * severity, fresh: g.rows.filter(isNew).length,\n    status: key(statusOf.get(t)?.status) || 'new', row: statusOf.get(t) };\n});\n\nconst top = problems\n  .filter(p => !['shipped', 'not doing'].includes(p.status))\n  .sort((a, b) => b.score - a.score || b.users - a.users)\n  .slice(0, 3);\n\n// Things that need your attention\nconst flags = [];\nconst review = feedback.filter(r => key(r.theme) === 'needs review').length;\nif (review) flags.push(`${plural(review, 'answer')} could not be sorted by AI. Look for \"Needs review\" in the Feedback tab and type a theme.`);\nfor (const b of backlog.filter(b => key(b.status) === 'shipped')) {\n  const missing = [!toDate(b.shipped_on) && 'shipped_on (as YYYY-MM-DD)', !String(b.what_shipped ?? '').trim() && 'what_shipped'].filter(Boolean);\n  if (missing.length) flags.push(`\"${esc(b.theme)}\" is marked Shipped but users have not been told. Fill in ${missing.join(' and ')}.`);\n}\nfor (const p of problems.filter(p => p.status === 'shipped')) {\n  const on = toDate(p.row.shipped_on);\n  const again = on ? p.rows.filter(r => String(r.submitted_at).slice(0, 10) > on).length : 0;\n  if (again) flags.push(`\"${esc(p.theme)}\" was reported ${plural(again, 'more time')} after you shipped it. The fix may not have worked.`);\n}\n\nconst quotes = p => [...p.rows].sort((a, b) => Number(b.severity) - Number(a.severity) || Date.parse(b.submitted_at) - Date.parse(a.submitted_at))\n  .slice(0, 2).map(r => `<li style=\"margin:4px 0;color:#444\">\"${esc(String(r.problem).slice(0, 220))}\" <span style=\"color:#777\">(rated ${esc(r.rating)}/5)</span></li>`).join('');\n\nconst cards = top.map((p, i) => `\n  <div style=\"border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:12px 0\">\n    <div style=\"font-size:16px;font-weight:bold\">${i + 1}. ${esc(p.theme)}</div>\n    <div style=\"color:#555;margin:4px 0 8px\">${plural(p.users, 'user')} &middot; average severity ${p.severity.toFixed(1)} of 3 &middot; score ${p.score.toFixed(1)} &middot; ${p.fresh} new this week &middot; status: ${esc(p.status)}</div>\n    <ul style=\"margin:0;padding-left:18px\">${quotes(p)}</ul>\n  </div>`).join('');\n\nconst ratings = thisWeek.map(r => Number(r.rating)).filter(n => n >= 1);\nconst sample = feedback.some(r => String(r.feedback_id).startsWith('SAMPLE'));\n\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:640px;color:#222;line-height:1.45\">\n  ${sample ? '<p style=\"background:#fff3cd;padding:8px 12px;border-radius:6px\">This brief includes sample data.</p>' : ''}\n  <h2 style=\"margin:0 0 4px\">${esc(cfg.productName)}: Monday brief</h2>\n  <p style=\"margin:0 0 12px;color:#555\">${plural(thisWeek.length, 'new answer')} in the last 7 days${ratings.length ? `, average rating ${avg(ratings).toFixed(1)}/5` : ''}. ${feedback.length} in total.</p>\n  <h3 style=\"margin:16px 0 0\">Top problems to decide on</h3>\n  ${cards || '<p>No open problems right now.</p>'}\n  <p style=\"color:#777;font-size:13px\">Score = number of users &times; average severity. It is a starting point, not the decision. Effort and strategy are your call.</p>\n  ${flags.length ? `<h3 style=\"margin:16px 0 4px\">Needs your attention</h3><ul style=\"padding-left:18px\">${flags.map(f => `<li style=\"margin:4px 0\">${f}</li>`).join('')}</ul>` : ''}\n  <p><a href=\"${esc(cfg.sheetUrl)}\">Open the sheet</a> to set a status and write down why.</p>\n</div>`;\n\nreturn [{ json: {\n  to: cfg.yourEmail,\n  subject: `${cfg.productName} Monday brief: ${top.length ? 'top problem is \"' + top[0].theme + '\"' : 'no open problems'}`,\n  html,\n} }];\n"
+      },
+      "id": "edefa60a-e3e6-59c6-9f08-3e4981373307",
+      "name": "Write the brief",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c4077b8a-c6ba-5bcc-89af-ec23094c0026",
+      "name": "Email me the brief",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        300
+      ],
+      "webhookId": "a56605c7-cf38-53e9-bcce-14b7d6368d07"
+    },
+    {
+      "parameters": {
+        "content": "## 4. Decide\nEvery Monday at 9 am (India time) you get the top three problems, ranked by users × severity, with real quotes. **Fill in Config first.** To get one now, run it from *Send me one now*.",
+        "height": 200,
+        "width": 660,
+        "color": 7
+      },
+      "id": "76b1a515-eafb-5f25-8c19-9dce5f470b24",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## The decision is yours\nThe brief ranks problems but never picks for you. In the Backlog tab, set **status** and write your **decision_reason**. Those reasons become your case study.",
+        "height": 200,
+        "width": 620,
+        "color": 5
+      },
+      "id": "f2556581-095c-5c02-971a-776c900ccd75",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -40
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday 9 am": {
+      "main": [
+        [
+          {
+            "node": "Config (edit me)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config (edit me)": {
+      "main": [
+        [
+          {
+            "node": "Get feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get feedback": {
+      "main": [
+        [
+          {
+            "node": "Get backlog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get backlog": {
+      "main": [
+        [
+          {
+            "node": "Write the brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the brief": {
+      "main": [
+        [
+          {
+            "node": "Email me the brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send me one now": {
+      "main": [
+        [
+          {
+            "node": "Config (edit me)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "tags": []
+}
